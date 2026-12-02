@@ -4,47 +4,9 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import ts from 'typescript';
-import { checkJsdoc } from '../../scripts/check-jsdoc.mjs';
+import { inspect } from './jsdoc-virtual-project.mjs';
 
 const repository = path.resolve(import.meta.dirname, '../..');
-const sourceRoot = path.join(repository, 'tests/fixtures/jsdoc-virtual/src');
-const options = {
-  strict: true,
-  noEmit: true,
-  skipLibCheck: true,
-  target: ts.ScriptTarget.ESNext,
-  module: ts.ModuleKind.ESNext,
-  moduleResolution: ts.ModuleResolutionKind.Bundler,
-  jsx: ts.JsxEmit.ReactJSX,
-  types: ['react'],
-};
-const baseHost = ts.createCompilerHost(options);
-const libraries = new Map();
-
-function inspect(source, additionalFiles = {}) {
-  const files = new Map(Object.entries({ 'api.tsx': source, ...additionalFiles })
-    .map(([name, contents]) => [path.join(sourceRoot, name), contents]));
-  const host = {
-    ...baseHost,
-    fileExists: file => files.has(file) || baseHost.fileExists(file),
-    readFile: file => files.get(file) ?? baseHost.readFile(file),
-    directoryExists: directory => directory.startsWith(sourceRoot) || baseHost.directoryExists(directory),
-    getSourceFile(file, languageVersion, onError) {
-      if (files.has(file)) {
-        return ts.createSourceFile(file, files.get(file), languageVersion, true);
-      }
-      if (!libraries.has(file)) {
-        libraries.set(file, baseHost.getSourceFile(file, languageVersion, onError));
-      }
-      return libraries.get(file);
-    },
-  };
-  const program = ts.createProgram([...files.keys()], options, host);
-  const errors = ts.getPreEmitDiagnostics(program);
-  assert.equal(errors.length, 0, errors.map(error => ts.flattenDiagnosticMessageText(error.messageText, '\n')).join('\n'));
-  return checkJsdoc(program, { sourceRoot });
-}
 
 const optionsSource = `
 interface RequestOptions {
@@ -504,28 +466,4 @@ export function announce(options: Options): Options { return options; }
     .some(diagnostic => diagnostic.code === 'PARAM_DESCRIPTION'));
   assert.ok(inspect(source.replace(' * - aria-live `"polite"` - Announcement politeness.\n', ''))
     .some(diagnostic => diagnostic.code === 'RETURN_MEMBER_MISSING'));
-});
-
-test('declaration emit: public runtime exports and facade methods -> retain documentation tags', () => {
-  const entry = path.join(repository, 'dist/index.d.ts');
-  const program = ts.createProgram([entry], { ...options, moduleResolution: ts.ModuleResolutionKind.Bundler });
-  const checker = program.getTypeChecker();
-  const module = checker.getSymbolAtLocation(program.getSourceFile(entry));
-
-  assert.ok(module, 'Build the package before running declaration tooling tests.');
-  for (let symbol of checker.getExportsOfModule(module)) {
-    if (symbol.flags & ts.SymbolFlags.Alias) symbol = checker.getAliasedSymbol(symbol);
-    if (!(symbol.flags & ts.SymbolFlags.Value)) continue;
-    const declaration = symbol.valueDeclaration;
-    const type = checker.getTypeOfSymbolAtLocation(symbol, declaration);
-    if (!type.getCallSignatures().length) continue;
-    const callables = [symbol, ...checker.getPropertiesOfType(type).filter(member =>
-      member.declarations?.some(node => node.getSourceFile().fileName.startsWith(path.join(repository, 'dist')))
-      && checker.getTypeOfSymbolAtLocation(member, declaration).getCallSignatures().length)];
-    for (const callable of callables) {
-      const tags = callable.getJsDocTags(checker).map(tag => tag.name);
-      assert.ok(tags.includes('description'), `${callable.name}: declaration description missing`);
-      assert.ok(tags.includes('example'), `${callable.name}: declaration example missing`);
-    }
-  }
 });

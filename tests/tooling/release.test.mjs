@@ -90,13 +90,12 @@ async function releaseFixture(t) {
   const run = { ...runFixture().run, head_sha: head, run_attempt: 1 };
   const artifact = { ...runFixture().artifact, name: `verified-package-${head}`,
     workflow_run: { id: run.id, head_sha: head }, digest: `sha256:${hash(bytes)}` };
-  const state = { main: head, published: false, mainReads: 0, advance: false, tag: null, artifact, calls: [] };
+  const state = { published: false, mainReads: 0, advance: false, tag: null, artifact };
   const github = async endpoint => {
-    state.calls.push(endpoint);
     if (endpoint === `repos/${repository}`) return { full_name: repository, default_branch: 'main' };
     if (endpoint.endsWith('/git/ref/heads/main')) {
       state.mainReads++;
-      return { object: { sha: state.advance && state.mainReads > 1 ? 'b'.repeat(40) : state.main } };
+      return { object: { sha: state.advance && state.mainReads > 1 ? 'b'.repeat(40) : head } };
     }
     if (endpoint.endsWith('/actions/workflows/ci.yml')) return runFixture().workflow;
     if (endpoint.includes('/actions/workflows/7/runs?')) return { workflow_runs: [run] };
@@ -107,7 +106,7 @@ async function releaseFixture(t) {
   };
   const registry = async () => ({ published: state.published,
     metadata: { name: manifest.name, version: manifest.version, dist: { integrity: 'sha512-Zml4dHVyZQ==' } } });
-  return { root, head, state, options: { root, sha: head, github, registry, downloadArtifact: async () => bytes } };
+  return { packed, artifacts, state, options: { root, sha: head, github, registry, downloadArtifact: async () => bytes } };
 }
 
 test('release verification: real pack and exact downloaded artifact -> read-only eligibility', async t => {
@@ -146,13 +145,10 @@ test('release verification: wrong tag or artifact digest -> rejected after real 
 });
 
 test('packRelease: gzip OS byte normalized to 3 and persisted to the saved tarball', async t => {
-  const fixture = await releaseFixture(t);
-  const destination = await mkdtemp(path.join(os.tmpdir(), 'toast-gzip-os-'));
-  t.after(() => rm(destination, { recursive: true, force: true }));
-  const packed = await packRelease(fixture.root, destination);
+  const { packed, artifacts } = await releaseFixture(t);
   assert.equal(packed.bytes.length > 0, true);
   assert.equal(packed.bytes[9], 3, 'GZIP_OS_BYTE_NOT_NORMALIZED');
-  const saved = await readFile(path.join(destination, packed.file));
+  const saved = await readFile(path.join(artifacts, packed.file));
   assert.deepEqual(saved, packed.bytes, 'RETURNED_BYTES_DIFFER_FROM_SAVED_TARBALL');
   assert.equal(hash(saved), packed.packSha256, 'PACK_SHA_NOT_FROM_SAVED_BYTES');
 });
