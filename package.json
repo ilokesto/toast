@@ -46,7 +46,7 @@
   },
   "author": "Jeong Jinho <wpfekdml@me.com>",
   "license": "MIT",
-  "packageManager": "pnpm@10.17.1",
+  "packageManager": "pnpm@12.25.1",
   "dependencies": {
     "@ilokesto/overlay": "^2.0.1",
     "@ilokesto/store": "^2.0.1"
