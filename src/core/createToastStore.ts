@@ -1,4 +1,4 @@
-import { createStore } from "@ilokesto/store";
+import { Store } from "@ilokesto/store";
 import type { ToastId, ToastItem, ToastState, ToastStoreApi } from "../types/toast";
 
 /**
@@ -23,7 +23,7 @@ import type { ToastId, ToastItem, ToastState, ToastStoreApi } from "../types/toa
  * ```
  */
 export function createToastStore(): ToastStoreApi {
-  const store = createStore<ToastState>({ items: [], pausedAt: null });
+  const store = new Store<ToastState>({ items: [], pausedAt: null });
 
   function add(item: ToastItem): void {
     store.update((prev) => {
@@ -55,7 +55,7 @@ export function createToastStore(): ToastStoreApi {
     id: ToastId,
     patch: Partial<Omit<ToastItem, "id" | "toasterId" | "createdAt">>,
   ): void {
-    store.setState((prev) => ({
+    store.update((prev) => ({
       ...prev,
       items: prev.items.map((item) =>
         item.id === id
@@ -69,7 +69,7 @@ export function createToastStore(): ToastStoreApi {
   }
 
   function dismiss(id?: ToastId): void {
-    store.setState((prev) => ({
+    store.update((prev) => ({
       ...prev,
       items: prev.items.map((item) => {
         if (id !== undefined && item.id !== id) {
@@ -89,7 +89,7 @@ export function createToastStore(): ToastStoreApi {
   }
 
   function remove(id?: ToastId): void {
-    store.setState((prev) => ({
+    store.update((prev) => ({
       ...prev,
       items: id === undefined
         ? []
@@ -98,7 +98,7 @@ export function createToastStore(): ToastStoreApi {
   }
 
   function clear(): void {
-    store.setState({ items: [], pausedAt: null });
+    store.set({ items: [], pausedAt: null });
   }
 
   function updateHeight(id: ToastId, height: number): void {
@@ -108,7 +108,7 @@ export function createToastStore(): ToastStoreApi {
   function startPause(): void {
     const startedAt = Date.now();
 
-    store.setState((prev) => {
+    store.update((prev) => {
       if (prev.pausedAt !== null) {
         return prev;
       }
@@ -127,7 +127,7 @@ export function createToastStore(): ToastStoreApi {
   function endPause(): void {
     const endedAt = Date.now();
 
-    store.setState((prev) => {
+    store.update((prev) => {
       if (prev.pausedAt === null) {
         return prev;
       }
