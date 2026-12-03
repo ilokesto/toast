@@ -5,3 +5,7 @@ linkWorkspacePackages: false
 
 allowBuilds:
   esbuild: true
+
+minimumReleaseAgeExclude:
+  - '@ilokesto/store@3.0.0'
+  - '@ilokesto/overlay@2.1.0'
