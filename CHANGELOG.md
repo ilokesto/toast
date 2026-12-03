@@ -1,5 +1,11 @@
 # @ilokesto/toast
 
+## 2.1.0
+
+### Minor Changes
+
+- 02ea427: Update Store to v3 and Overlay to its Store v3-compatible release, preserving shared Store identity and migrating toast state writes to the explicit set and update API.
+
 ## 2.0.4
 
 ### Patch Changes
